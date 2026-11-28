@@ -13,15 +13,15 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Вход на /mcp/{ключ} по access-токену OAuth: токен действует, выдан для продукта этого хоста, пользователь активен.
  * Пользователь ставится в Auth на время запроса (без сессии); строка токена — в атрибуте запроса TOKEN_ATTRIBUTE.
- * Без токена: initialize / tools/list / ping — пропускаются (клиент видит описание и список инструментов);
- * tools/call и прочие методы — 401 с адресом документа защищённого ресурса (клиент начинает OAuth).
+ * Без токена: initialize / tools/list / ping и tools/call для имён из doxa_mcp.public_tools;
+ * остальные tools/call и прочие методы — 401 с адресом документа защищённого ресурса (клиент начинает OAuth).
  */
 class AuthenticateMcpToken
 {
     public const TOKEN_ATTRIBUTE = 'doxa_mcp_token';
 
     /**
-     * Методы JSON-RPC, которые можно вызвать без access-токена (только discovery, без данных пользователя).
+     * Методы JSON-RPC, которые можно вызвать без access-токена (discovery и служебные).
      *
      * @var list<string>
      */
@@ -70,7 +70,7 @@ class AuthenticateMcpToken
     }
 
     /**
-     * Возвращает true, если тело запроса — JSON-RPC с методом из PUBLIC_RPC_METHODS.
+     * Возвращает true, если JSON-RPC без токена разрешён: discovery-методы или tools/call публичного tool.
      */
     private function isPublicRpcMethod(Request $request): bool
     {
@@ -79,7 +79,24 @@ class AuthenticateMcpToken
             return false;
         }
 
-        return in_array($message['method'], self::PUBLIC_RPC_METHODS, true);
+        if (in_array($message['method'], self::PUBLIC_RPC_METHODS, true)) {
+            return true;
+        }
+
+        if ($message['method'] !== 'tools/call') {
+            return false;
+        }
+
+        $params = is_array($message['params'] ?? null) ? $message['params'] : [];
+        $tool = $params['name'] ?? null;
+        if (!is_string($tool) || $tool === '') {
+            return false;
+        }
+
+        /** @var list<string> $publicTools */
+        $publicTools = config('doxa_mcp.public_tools', []);
+
+        return in_array($tool, $publicTools, true);
     }
 
     /**

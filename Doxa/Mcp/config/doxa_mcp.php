@@ -41,6 +41,12 @@ return [
     /** Единственный scope токена. */
     'scope' => 'mcp',
 
+    /**
+     * Имена MCP-tools, которые можно вызвать через tools/call без access-токена (mixed auth).
+     * Остальные tools/call без Bearer — 401. Проект задаёт список в своём config/doxa_mcp.php.
+     */
+    'public_tools' => [],
+
     'code_ttl_minutes' => 5,
 
     'access_ttl_minutes' => 60,
