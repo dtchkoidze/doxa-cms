@@ -29,8 +29,14 @@ class McpServiceProvider extends ServiceProvider
 
         $this->loadViewsFrom(__DIR__ . '/../Resources/views', 'doxa-mcp');
 
-        RateLimiter::for('doxa_mcp', fn () => Limit::perMinute(config('doxa_mcp.rate_per_minute'))
-            ->by('doxa_mcp:' . request()->attributes->get(AuthenticateMcpToken::TOKEN_ATTRIBUTE)->id));
+        RateLimiter::for('doxa_mcp', function () {
+            $token = request()->attributes->get(AuthenticateMcpToken::TOKEN_ATTRIBUTE);
+            $key = $token !== null
+                ? 'doxa_mcp:' . $token->id
+                : 'doxa_mcp:ip:' . request()->ip();
+
+            return Limit::perMinute(config('doxa_mcp.rate_per_minute'))->by($key);
+        });
 
         Route::middleware(config('doxa_mcp.middleware'))->group(__DIR__ . '/../Routes/api.php');
         Route::middleware('web')->group(__DIR__ . '/../Routes/web.php');

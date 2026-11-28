@@ -8,7 +8,8 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Пишет вызов /mcp в журнал (McpCallLog). Ставится после AuthenticateMcpToken: токен уже в атрибутах запроса.
+ * Пишет вызов /mcp в журнал (McpCallLog). Ставится после AuthenticateMcpToken.
+ * Без токена (публичные initialize / tools/list) строку журнала не пишет — token_id в таблице обязателен.
  */
 class LogMcpCall
 {
@@ -24,6 +25,11 @@ class LogMcpCall
         $startedAt = microtime(true);
         $response = $next($request);
 
+        $token = $request->attributes->get(AuthenticateMcpToken::TOKEN_ATTRIBUTE);
+        if ($token === null) {
+            return $response;
+        }
+
         $message = json_decode((string) $request->getContent(), true);
         if (!is_array($message) || !isset($message['method']) || !is_string($message['method'])) {
             return $response;
@@ -37,7 +43,6 @@ class LogMcpCall
             $arguments = is_array($params['arguments'] ?? null) ? $params['arguments'] : null;
         }
 
-        $token = $request->attributes->get(AuthenticateMcpToken::TOKEN_ATTRIBUTE);
         $this->log->write(
             tokenId: (int) $token->id,
             userId: (int) $token->user_id,

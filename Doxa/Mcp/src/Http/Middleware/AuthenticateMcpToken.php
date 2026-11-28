@@ -13,11 +13,24 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Вход на /mcp/{ключ} по access-токену OAuth: токен действует, выдан для продукта этого хоста, пользователь активен.
  * Пользователь ставится в Auth на время запроса (без сессии); строка токена — в атрибуте запроса TOKEN_ATTRIBUTE.
- * Без токена или с плохим токеном — 401 с адресом документа защищённого ресурса (клиент начинает OAuth).
+ * Без токена: initialize / tools/list / ping — пропускаются (клиент видит описание и список инструментов);
+ * tools/call и прочие методы — 401 с адресом документа защищённого ресурса (клиент начинает OAuth).
  */
 class AuthenticateMcpToken
 {
     public const TOKEN_ATTRIBUTE = 'doxa_mcp_token';
+
+    /**
+     * Методы JSON-RPC, которые можно вызвать без access-токена (только discovery, без данных пользователя).
+     *
+     * @var list<string>
+     */
+    private const PUBLIC_RPC_METHODS = [
+        'initialize',
+        'notifications/initialized',
+        'tools/list',
+        'ping',
+    ];
 
     public function __construct(
         private readonly OAuthTokens $tokens,
@@ -32,6 +45,10 @@ class AuthenticateMcpToken
     {
         $plain = $request->bearerToken();
         if ($plain === null || $plain === '') {
+            if ($this->isPublicRpcMethod($request)) {
+                return $next($request);
+            }
+
             return $this->unauthorized(null);
         }
 
@@ -50,6 +67,19 @@ class AuthenticateMcpToken
         $request->attributes->set(self::TOKEN_ATTRIBUTE, $token);
 
         return $next($request);
+    }
+
+    /**
+     * Возвращает true, если тело запроса — JSON-RPC с методом из PUBLIC_RPC_METHODS.
+     */
+    private function isPublicRpcMethod(Request $request): bool
+    {
+        $message = json_decode((string) $request->getContent(), true);
+        if (!is_array($message) || !isset($message['method']) || !is_string($message['method'])) {
+            return false;
+        }
+
+        return in_array($message['method'], self::PUBLIC_RPC_METHODS, true);
     }
 
     /**
