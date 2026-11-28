@@ -22,7 +22,7 @@
 
             <div class="flex justify-start">
                 <button @click="submit()" type="button" :disabled="locked || processing || form_data.code.length !== 6"
-                    class="inline-flex items-center justify-center px-4 py-2 text-sm font-medium transition btn-primary disabled:opacity-50 disabled:cursor-not-allowed">
+                    class="btn-primary">
                     <span>{{ locked ? vocab('vcb.user_try_again_in', { time: lockoutCountdown }) : vocab('vcb.continue') }}</span>
                     <ButtonSpinner v-if="processing" />
                 </button>

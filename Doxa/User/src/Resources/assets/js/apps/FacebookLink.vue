@@ -24,7 +24,7 @@
             </div>
 
             <div class="flex justify-end">
-                <button type="button" class="inline-flex items-center justify-center btn-primary" :disabled="processing" @click="linkWithPassword()">
+                <button type="button" class="btn-primary" :disabled="processing" @click="linkWithPassword()">
                     <span>{{ vocab('vcb.user_link_with_password') }}</span>
                     <ButtonSpinner v-if="processing === 'password'" />
                 </button>
@@ -60,7 +60,7 @@
                     </div>
                     <div class="flex justify-start w-full">
                         <button @click="verifyCode()" type="button" :disabled="processing"
-                            class="inline-flex justify-center items-center px-4 py-2 text-sm font-medium transition btn-primary hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed">
+                            class="btn-primary">
                             <span>{{ vocab('vcb.verify') }}</span>
                             <ButtonSpinner v-if="processing === 'verify'" />
                         </button>

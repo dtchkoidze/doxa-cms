@@ -29,7 +29,7 @@
             <!------------ SUBMIT -------------->
             <div class="flex justify-end items-center">
                 <button @click="submit()" type="button" :disabled="processing"
-                    class="inline-flex justify-center items-center px-4 py-2 text-sm font-medium transition btn-primary hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed">
+                    class="btn-primary">
                     <span>{{ vocab('vcb.submit') }}</span>
                     <ButtonSpinner v-if="processing" />
                 </button>

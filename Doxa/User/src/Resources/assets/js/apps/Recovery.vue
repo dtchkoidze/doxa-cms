@@ -32,7 +32,7 @@
             <div class="flex items-center justify-end">
                 <button
                     type="button"
-                    class="ml-3 inline-flex items-center justify-center btn-primary"
+                    class="ml-3 btn-primary"
                     :disabled="processing"
                     @click="submit()"
                 >

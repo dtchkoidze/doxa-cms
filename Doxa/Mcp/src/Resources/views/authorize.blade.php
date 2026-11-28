@@ -23,10 +23,10 @@
             @foreach ($params as $name => $value)
                 <input type="hidden" name="{{ $name }}" value="{{ $value }}">
             @endforeach
-            <button type="submit" name="decision" value="deny" class="w-1/2 btn btn-secondary">
+            <button type="submit" name="decision" value="deny" class="w-1/2 btn-secondary">
                 {{ vocab('mcp_consent_deny') }}
             </button>
-            <button type="submit" name="decision" value="allow" class="w-1/2 btn btn-primary">
+            <button type="submit" name="decision" value="allow" class="w-1/2 btn-primary">
                 {{ vocab('mcp_consent_allow') }}
             </button>
         </form>

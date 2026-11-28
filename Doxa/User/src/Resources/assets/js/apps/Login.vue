@@ -45,7 +45,7 @@
                     </label>
                 </div>
                 <button @click="submit()" type="button" :disabled="locked || processing"
-                    class="inline-flex items-center justify-center px-4 py-2 text-sm font-medium transition btn-primary hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed">
+                    class="btn-primary">
                     <span>{{ locked ? vocab('vcb.user_try_again_in', { time: lockoutCountdown }) : vocab('vcb.log_in') }}</span>
                     <ButtonSpinner v-if="processing" />
                 </button>
@@ -69,7 +69,7 @@
             <div class="flex items-center justify-end">
                 <a class="text-sm underline hover:no-underline" href="/auth/recovery">{{ vocab('vcb.user_forgot_password') }}</a>
             </div>
-            <button v-if="auto_login_enabled && apiInWindow" class="btn btn-primary !bg-gray-700 "
+            <button v-if="auto_login_enabled && apiInWindow" class="btn-primary !bg-gray-700"
                 @click="auto_login_enabled = !auto_login_enabled">
                 {{ auto_login_enabled ? vocab('vcb.user_disable_auto_login') : vocab('vcb.user_enable_auto_login') }}
             </button>
