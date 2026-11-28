@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 /**
- * Страница подтверждения доступа MCP-клиента к аккаунту: вход через обычный логин сайта, затем «Разрешить» / «Отклонить».
+ * OAuth MCP: для гостя — универсальный intro (словарь продукта), затем логин/регистрация;
+ * для вошедшего — «Разрешить» / «Отклонить».
  */
 class AuthorizeController
 {
@@ -25,7 +26,7 @@ class AuthorizeController
     ) {}
 
     /**
-     * Показывает страницу подтверждения; гость уходит на вход с возвратом сюда; плохой запрос — ошибка клиенту или страница ошибки.
+     * Показывает intro гостю или страницу подтверждения вошедшему; плохой запрос — ошибка клиенту или страница ошибки.
      */
     public function show(): View|RedirectResponse
     {
@@ -34,8 +35,10 @@ class AuthorizeController
             return $this->rejected($authRequest);
         }
 
+        $returnPath = request()->getRequestUri();
+
         if (!Auth::check()) {
-            return redirect()->to($this->loginUrl(request()->getRequestUri()));
+            return $this->intro($returnPath);
         }
 
         $user = Auth::user();
@@ -50,9 +53,51 @@ class AuthorizeController
             'title' => vocab('mcp_consent_title'),
             'clientName' => $authRequest->client->client_name ?? $authRequest->client->client_id,
             'userName' => $this->userLabel($user),
-            'switchAccountUrl' => route('auth.logout') . '?return=' . rawurlencode($this->loginUrl(request()->getRequestUri())),
+            'switchAccountUrl' => route('auth.logout') . '?return=' . rawurlencode($this->loginUrl($returnPath)),
             'params' => $authRequest->formParams(),
         ]);
+    }
+
+    /**
+     * Возвращает гостевой экран перед входом: тексты из словаря продукта, кнопки входа и регистрации с возвратом на OAuth.
+     */
+    private function intro(string $returnPath): View
+    {
+        REG::init();
+
+        $intro = config('doxa_mcp.intro', []);
+        $titleKey = is_string($intro['title'] ?? null) ? $intro['title'] : 'mcp_intro_title';
+        $loginKey = is_string($intro['login'] ?? null) ? $intro['login'] : 'mcp_intro_login';
+        $registerKey = is_string($intro['register'] ?? null) ? $intro['register'] : 'mcp_intro_register';
+        $bodyKey = $this->introBodyKey($intro);
+
+        return view('doxa-mcp::intro', [
+            'wrapper' => REG::authWrapper(),
+            'title' => vocab($titleKey),
+            'body' => textblock($bodyKey),
+            'loginLabel' => vocab($loginKey),
+            'registerLabel' => vocab($registerKey),
+            'loginUrl' => $this->loginUrl($returnPath),
+            'registerUrl' => $this->registerUrl($returnPath),
+        ]);
+    }
+
+    /**
+     * Возвращает ключ text_block для тела intro: из body_by_mcp по ключу MCP или общий body.
+     *
+     * @param array<string, mixed> $intro
+     */
+    private function introBodyKey(array $intro): string
+    {
+        $byMcp = $intro['body_by_mcp'] ?? null;
+        $mcpKey = $this->host->mcpKey();
+        if (is_array($byMcp) && is_string($mcpKey) && isset($byMcp[$mcpKey]) && is_string($byMcp[$mcpKey]) && $byMcp[$mcpKey] !== '') {
+            return $byMcp[$mcpKey];
+        }
+
+        return is_string($intro['body'] ?? null) && $intro['body'] !== ''
+            ? $intro['body']
+            : 'mcp_intro_body';
     }
 
     /**
@@ -66,7 +111,8 @@ class AuthorizeController
         }
 
         if (!Auth::check()) {
-            return redirect()->to($this->loginUrl('/oauth/authorize?' . http_build_query($authRequest->formParams(), '', '&', PHP_QUERY_RFC3986)));
+            // Снова intro, а не сразу login — единый гостевой вход в OAuth.
+            return redirect()->to('/oauth/authorize?' . http_build_query($authRequest->formParams(), '', '&', PHP_QUERY_RFC3986));
         }
 
         if (request('decision') !== 'allow' || !$this->users->isActive(Auth::user())) {
@@ -106,6 +152,16 @@ class AuthorizeController
     private function loginUrl(string $returnPath): string
     {
         return str_replace('{return}', rawurlencode($returnPath), config('doxa_mcp.login_url'));
+    }
+
+    /**
+     * Возвращает адрес регистрации с возвратом на $returnPath (doxa_mcp.register_url).
+     */
+    private function registerUrl(string $returnPath): string
+    {
+        $template = config('doxa_mcp.register_url', '/auth/register?referer={return}');
+
+        return str_replace('{return}', rawurlencode($returnPath), $template);
     }
 
     /**

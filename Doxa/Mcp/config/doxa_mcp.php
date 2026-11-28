@@ -30,6 +30,24 @@ return [
     /** Страница входа; {return} — адрес страницы подтверждения доступа (rawurlencode). */
     'login_url' => '/auth/login?referer={return}',
 
+    /** Страница регистрации; {return} — как у login_url. */
+    'register_url' => '/auth/register?referer={return}',
+
+    /**
+     * Гостевой экран перед входом в OAuth (Connect). Тексты — в словаре продукта/канала.
+     * title/login/register — ключи vocabulary; body — ключ text_block (без префикса txt.).
+     * body_by_mcp — необязательно: ключ пути MCP => другой text_block (несколько серверов на одном хосте).
+     */
+    'intro' => [
+        'title' => 'mcp_intro_title',
+        'login' => 'mcp_intro_login',
+        'register' => 'mcp_intro_register',
+        'body' => 'mcp_intro_body',
+        'body_by_mcp' => [
+            // 'servicer' => 'mcp_intro_body_servicer',
+        ],
+    ],
+
     /** Разрешённые redirect_uri при регистрации клиента (regex). */
     'redirect_uri_patterns' => [
         '#^https://chatgpt\.com/connector/oauth/[A-Za-z0-9_-]+$#',
