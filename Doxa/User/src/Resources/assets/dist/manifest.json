@@ -24,7 +24,7 @@
     "src": "node_modules/@fortawesome/fontawesome-free/webfonts/fa-solid-900.woff2"
   },
   "src/Resources/assets/css/user.css": {
-    "file": "assets/user-DnOPtM_b.css",
+    "file": "assets/user-OhOUOB3G.css",
     "src": "src/Resources/assets/css/user.css",
     "isEntry": true
   },
@@ -33,7 +33,7 @@
     "src": "src/Resources/assets/fonts/NotoSansGeorgian-georgian.woff2"
   },
   "src/Resources/assets/js/user.js": {
-    "file": "assets/user-Ddv0qwDw.js",
+    "file": "assets/user-Ccr_io-U.js",
     "name": "user",
     "src": "src/Resources/assets/js/user.js",
     "isEntry": true,

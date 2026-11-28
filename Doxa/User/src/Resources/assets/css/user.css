@@ -21,10 +21,11 @@
     display: none;
 }
 
+/* Запас для полей без .form-*: iOS Safari зумит, если font-size < 16px */
 input,
 textarea,
 select {
-  font-size: 16px !important; /* Prevent iOS text size adjust on orientation change */
+  font-size: 16px !important;
 }
 
 @media screen and (max-width: theme('screens.lg')) {

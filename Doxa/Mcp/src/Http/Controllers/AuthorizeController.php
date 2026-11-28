@@ -65,16 +65,14 @@ class AuthorizeController
     {
         REG::init();
 
-        $intro = config('doxa_mcp.intro', []);
-        $titleKey = is_string($intro['title'] ?? null) ? $intro['title'] : 'mcp_intro_title';
-        $loginKey = is_string($intro['login'] ?? null) ? $intro['login'] : 'mcp_intro_login';
-        $registerKey = is_string($intro['register'] ?? null) ? $intro['register'] : 'mcp_intro_register';
-        $bodyKey = $this->introBodyKey($intro);
+        $intro = config('doxa_mcp.intro');
+        $loginKey = $intro['login'];
+        $registerKey = $intro['register'];
 
         return view('doxa-mcp::intro', [
             'wrapper' => REG::authWrapper(),
-            'title' => vocab($titleKey),
-            'body' => textblock($bodyKey),
+            'title' => vocab($this->introDictKey($intro, 'title_by_mcp')),
+            'body' => textblock($this->introDictKey($intro, 'body_by_mcp')),
             'loginLabel' => vocab($loginKey),
             'registerLabel' => vocab($registerKey),
             'loginUrl' => $this->loginUrl($returnPath),
@@ -83,21 +81,28 @@ class AuthorizeController
     }
 
     /**
-     * Возвращает ключ text_block для тела intro: из body_by_mcp по ключу MCP или общий body.
+     * Возвращает ключ словаря/text_block для текущего MCP из карты intro.{mapKey}.
      *
      * @param array<string, mixed> $intro
      */
-    private function introBodyKey(array $intro): string
+    private function introDictKey(array $intro, string $mapKey): string
     {
-        $byMcp = $intro['body_by_mcp'] ?? null;
         $mcpKey = $this->host->mcpKey();
-        if (is_array($byMcp) && is_string($mcpKey) && isset($byMcp[$mcpKey]) && is_string($byMcp[$mcpKey]) && $byMcp[$mcpKey] !== '') {
-            return $byMcp[$mcpKey];
+        if (!is_string($mcpKey) || $mcpKey === '') {
+            throw new \RuntimeException('MCP key is required for OAuth intro');
         }
 
-        return is_string($intro['body'] ?? null) && $intro['body'] !== ''
-            ? $intro['body']
-            : 'mcp_intro_body';
+        $byMcp = $intro[$mapKey] ?? null;
+        if (!is_array($byMcp)) {
+            throw new \RuntimeException("doxa_mcp.intro.{$mapKey} is required");
+        }
+
+        $key = $byMcp[$mcpKey] ?? null;
+        if (!is_string($key) || $key === '') {
+            throw new \RuntimeException("doxa_mcp.intro.{$mapKey}.{$mcpKey} is required");
+        }
+
+        return $key;
     }
 
     /**
