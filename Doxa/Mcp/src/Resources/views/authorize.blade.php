@@ -18,15 +18,15 @@
             </a>
         </div>
 
-        <form method="POST" action="{{ url('/oauth/authorize') }}" class="flex gap-3">
+        <form method="POST" action="{{ url('/oauth/authorize') }}" class="pt-5 flex justify-between gap-3">
             @csrf
             @foreach ($params as $name => $value)
                 <input type="hidden" name="{{ $name }}" value="{{ $value }}">
             @endforeach
-            <button type="submit" name="decision" value="deny" class="w-1/2 btn-secondary">
+            <button type="submit" name="decision" value="deny" class="btn-secondary">
                 {{ vocab('mcp_consent_deny') }}
             </button>
-            <button type="submit" name="decision" value="allow" class="w-1/2 btn-primary">
+            <button type="submit" name="decision" value="allow" class="btn-primary">
                 {{ vocab('mcp_consent_allow') }}
             </button>
         </form>
