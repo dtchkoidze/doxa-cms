@@ -13,8 +13,10 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Вход на /mcp/{ключ} по access-токену OAuth: токен действует, выдан для продукта этого хоста, пользователь активен.
  * Пользователь ставится в Auth на время запроса (без сессии); строка токена — в атрибуте запроса TOKEN_ATTRIBUTE.
- * Без токена: initialize / tools/list / ping и tools/call для имён из doxa_mcp.public_tools;
- * остальные tools/call и прочие методы — 401 с адресом документа защищённого ресурса (клиент начинает OAuth).
+ * Без токена: initialize / tools/list / ping и tools/call для doxa_mcp.public_tools.
+ * tools/call защищённого tool без токена — HTTP 200 + result.isError и _meta mcp/www_authenticate
+ * (так ChatGPT mixed auth показывает OAuth, а не «denied access» на голом HTTP 401).
+ * Прочие методы без токена — 401 с WWW-Authenticate.
  */
 class AuthenticateMcpToken
 {
@@ -43,10 +45,16 @@ class AuthenticateMcpToken
      */
     public function handle(Request $request, Closure $next): Response
     {
+        $message = $this->jsonRpcMessage($request);
         $plain = $request->bearerToken();
+
         if ($plain === null || $plain === '') {
-            if ($this->isPublicRpcMethod($request)) {
+            if ($this->isPublicRpcMethod($message)) {
                 return $next($request);
+            }
+
+            if ($this->isToolsCall($message)) {
+                return $this->unauthorizedToolCall($message, 'invalid_token', 'Authorization required to call this tool');
             }
 
             return $this->unauthorized(null);
@@ -54,11 +62,19 @@ class AuthenticateMcpToken
 
         $token = $this->tokens->findActiveByAccessToken($plain);
         if ($token === null || $token->product !== $this->host->context()) {
+            if ($this->isToolsCall($message)) {
+                return $this->unauthorizedToolCall($message, 'invalid_token', 'Access token is invalid or expired');
+            }
+
             return $this->unauthorized('invalid_token');
         }
 
         $user = $this->users->findActive((int) $token->user_id);
         if ($user === null) {
+            if ($this->isToolsCall($message)) {
+                return $this->unauthorizedToolCall($message, 'invalid_token', 'Access token is invalid or expired');
+            }
+
             return $this->unauthorized('invalid_token');
         }
 
@@ -70,12 +86,25 @@ class AuthenticateMcpToken
     }
 
     /**
-     * Возвращает true, если JSON-RPC без токена разрешён: discovery-методы или tools/call публичного tool.
+     * Возвращает разобранное JSON-RPC тело или null.
+     *
+     * @return array<string, mixed>|null
      */
-    private function isPublicRpcMethod(Request $request): bool
+    private function jsonRpcMessage(Request $request): ?array
     {
         $message = json_decode((string) $request->getContent(), true);
-        if (!is_array($message) || !isset($message['method']) || !is_string($message['method'])) {
+
+        return is_array($message) ? $message : null;
+    }
+
+    /**
+     * Возвращает true, если JSON-RPC без токена разрешён: discovery-методы или tools/call публичного tool.
+     *
+     * @param array<string, mixed>|null $message
+     */
+    private function isPublicRpcMethod(?array $message): bool
+    {
+        if ($message === null || !isset($message['method']) || !is_string($message['method'])) {
             return false;
         }
 
@@ -83,7 +112,7 @@ class AuthenticateMcpToken
             return true;
         }
 
-        if ($message['method'] !== 'tools/call') {
+        if (!$this->isToolsCall($message)) {
             return false;
         }
 
@@ -100,19 +129,73 @@ class AuthenticateMcpToken
     }
 
     /**
+     * Возвращает true, если сообщение — tools/call.
+     *
+     * @param array<string, mixed>|null $message
+     */
+    private function isToolsCall(?array $message): bool
+    {
+        return $message !== null
+            && isset($message['method'])
+            && $message['method'] === 'tools/call';
+    }
+
+    /**
+     * Возвращает JSON-RPC result с isError и mcp/www_authenticate (OpenAI mixed auth), HTTP 200.
+     *
+     * @param array<string, mixed> $message
+     */
+    private function unauthorizedToolCall(array $message, string $error, string $description): Response
+    {
+        $challenge = $this->wwwAuthenticateChallenge($error, $description);
+
+        return response()->json([
+            'jsonrpc' => '2.0',
+            'id' => $message['id'] ?? null,
+            'result' => [
+                'content' => [
+                    [
+                        'type' => 'text',
+                        'text' => 'Authentication required: authorize your App4Pro account to use this tool.',
+                    ],
+                ],
+                'isError' => true,
+                '_meta' => [
+                    'mcp/www_authenticate' => [$challenge],
+                ],
+            ],
+        ]);
+    }
+
+    /**
      * Возвращает 401 с WWW-Authenticate (RFC 9728): адрес документа ресурса и код ошибки, если токен был.
      */
     private function unauthorized(?string $error): Response
     {
-        $challenge = 'Bearer resource_metadata="' . $this->host->protectedResourceMetadataUrl() . '"';
-        if ($error !== null) {
-            $challenge .= ', error="' . $error . '"';
-        }
+        $challenge = $this->wwwAuthenticateChallenge($error, null);
 
         return response()->json([
             'error' => $error ?? 'unauthorized',
         ], 401, [
             'WWW-Authenticate' => $challenge,
         ]);
+    }
+
+    /**
+     * Возвращает значение WWW-Authenticate / mcp/www_authenticate для OAuth-вызова клиента.
+     */
+    private function wwwAuthenticateChallenge(?string $error, ?string $description): string
+    {
+        $parts = [
+            'resource_metadata="' . $this->host->protectedResourceMetadataUrl() . '"',
+        ];
+        if ($error !== null && $error !== '') {
+            $parts[] = 'error="' . $error . '"';
+        }
+        if ($description !== null && $description !== '') {
+            $parts[] = 'error_description="' . str_replace('"', '\\"', $description) . '"';
+        }
+
+        return 'Bearer ' . implode(', ', $parts);
     }
 }
