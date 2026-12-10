@@ -2,6 +2,7 @@
 
 namespace Doxa\User\Libraries;
 
+use Doxa\User\Mail\PasswordChangeCodeEmail;
 use Doxa\User\Mail\TwoFactorCodeEmail;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +34,9 @@ class TwoFactorService
     public const DISABLE_KEY = 'two_factor_disable';
 
     public const EMAIL_CHANGE_KEY = 'two_factor_email_change';
+
+    /** Сессия: ожидание кода при создании или смене пароля. */
+    public const PASSWORD_CHANGE_KEY = 'password_change_pending';
 
     /** Сессия: когда пользователь последний раз подтвердил важное действие кодом 2FA. */
     public const ACTION_CONFIRMED_KEY = 'two_factor_action_confirmed';
@@ -837,30 +841,101 @@ class TwoFactorService
     }
 
     /**
-     * Меняет пароль. Если пароль уже задан, требует верный текущий пароль.
-     * Возвращает true или строку ошибки.
+     * Начинает создание или смену пароля: кладёт хеш нового пароля в сессию и шлёт код на основную почту.
+     * Текущий пароль не требуется.
      *
-     * @param  string  $currentPassword  текущий пароль (не проверяется, если пароля ещё нет — вход через соцсеть)
-     * @return true|string
+     * @return array{timer: int, code_expire_in: int, masked_email: ?string, throttled?: bool}|string
      */
-    public function changePassword(int $userId, string $password, string $currentPassword): bool|string
+    public function startPasswordChange(int $userId, string $password): array|string
     {
         $user = $this->userRow($userId);
+        $email = $this->normalizedEmail($user->email ?? null);
+        if ($email === null) {
+            return vocab('password_email_required');
+        }
+
         $current = $user->password ?? null;
-        if ($current !== null && $current !== '') {
-            if (!password_verify($currentPassword, $current)) {
-                return vocab('current_password_incorrect');
-            }
-            if (password_verify($password, $current)) {
-                return vocab('password_is_the_same');
+        if (is_string($current) && $current !== '' && password_verify($password, $current)) {
+            return vocab('password_is_the_same');
+        }
+
+        $wait = (int) config('user.two_factor.resend_seconds', 60);
+        $minutes = (int) config('user.two_factor.code_ttl_minutes', 5);
+        $pending = session(self::PASSWORD_CHANGE_KEY);
+        if (
+            is_array($pending)
+            && (int) ($pending['user_id'] ?? 0) === $userId
+            && isset($pending['sent_at'])
+        ) {
+            $elapsed = time() - (int) $pending['sent_at'];
+            if ($elapsed >= 0 && $elapsed < $wait) {
+                return [
+                    'timer' => $wait - $elapsed,
+                    'code_expire_in' => $minutes,
+                    'masked_email' => $this->maskEmail($email),
+                    'throttled' => true,
+                ];
             }
         }
 
-        $hashed = Hash::make($password);
+        $plain = (string) random_int(100000, 999999);
+        session([
+            self::PASSWORD_CHANGE_KEY => [
+                'user_id' => $userId,
+                'password_hash' => Hash::make($password),
+                'code_secret' => Hash::make($plain),
+                'sent_at' => time(),
+                'expires_at' => time() + ($minutes * 60),
+            ],
+        ]);
+
+        Mail::to($email)->send(new PasswordChangeCodeEmail([
+            'code' => $plain,
+            'code_expire_in' => $minutes,
+            'email' => $email,
+        ]));
+
+        return [
+            'timer' => $wait,
+            'code_expire_in' => $minutes,
+            'masked_email' => $this->maskEmail($email),
+        ];
+    }
+
+    /**
+     * Подтверждает создание или смену пароля кодом из письма.
+     * Возвращает true или строку ошибки.
+     *
+     * @return true|string
+     */
+    public function confirmPasswordChange(int $userId, string $code): bool|string
+    {
+        $pending = session(self::PASSWORD_CHANGE_KEY);
+        if (
+            !is_array($pending)
+            || (int) ($pending['user_id'] ?? 0) !== $userId
+            || empty($pending['password_hash'])
+            || empty($pending['code_secret'])
+        ) {
+            return vocab('verification_code_expired');
+        }
+
+        if (time() > (int) ($pending['expires_at'] ?? 0)) {
+            session()->forget(self::PASSWORD_CHANGE_KEY);
+
+            return vocab('verification_code_expired');
+        }
+
+        $code = trim($code);
+        if ($code === '' || !Hash::check($code, $pending['code_secret'])) {
+            return vocab('invalid_verification_code');
+        }
+
         DB::table('users')->where('id', $userId)->update([
-            'password' => $hashed,
+            'password' => $pending['password_hash'],
             'updated_at' => now(),
         ]);
+        session()->forget(self::PASSWORD_CHANGE_KEY);
 
         return true;
     }

@@ -246,9 +246,9 @@ class TwoFactorSettingsController extends Controller
     }
 
     /**
-     * Создаёт или меняет пароль.
+     * Запрашивает код на почту для создания или смены пароля.
      */
-    public function changePassword(): JsonResponse
+    public function requestPasswordChange(): JsonResponse
     {
         $validator = Validator::make(request()->all(), [
             'password' => ['required', 'confirmed', Password::min(8)->mixedCase()->numbers()->symbols()],
@@ -260,7 +260,39 @@ class TwoFactorSettingsController extends Controller
             ], 422);
         }
 
-        $result = $this->twoFactor->changePassword($this->userId(), (string) request('password'), (string) request('current_password'));
+        $result = $this->twoFactor->startPasswordChange($this->userId(), (string) request('password'));
+        if (is_string($result)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $result,
+            ], 422);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'success' => true,
+            'timer' => $result['timer'],
+            'code_expire_in' => $result['code_expire_in'],
+            'masked_email' => $result['masked_email'],
+            'throttled' => $result['throttled'] ?? false,
+            'message' => vocab('password_change_code_sent'),
+        ]);
+    }
+
+    /**
+     * Подтверждает создание или смену пароля кодом из письма.
+     */
+    public function confirmPasswordChange(): JsonResponse
+    {
+        $code = trim((string) request('code'));
+        if ($code === '') {
+            return response()->json([
+                'status' => 'error',
+                'message' => vocab('verification_code_required'),
+            ], 422);
+        }
+
+        $result = $this->twoFactor->confirmPasswordChange($this->userId(), $code);
         if ($result !== true) {
             return response()->json([
                 'status' => 'error',

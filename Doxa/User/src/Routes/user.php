@@ -111,7 +111,8 @@ Route::group([
 ], function () {
     $twoFactor = \Doxa\User\Http\Controllers\TwoFactor\TwoFactorSettingsController::class;
     Route::get('/api/two-factor', [$twoFactor, 'state'])->name('auth.api.two_factor.state');
-    Route::post('/api/password', [$twoFactor, 'changePassword'])->name('auth.api.password');
+    Route::post('/api/password/request', [$twoFactor, 'requestPasswordChange'])->name('auth.api.password.request');
+    Route::post('/api/password/confirm', [$twoFactor, 'confirmPasswordChange'])->name('auth.api.password.confirm');
 });
 
 Route::group([
