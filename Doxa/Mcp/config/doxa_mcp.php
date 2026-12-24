@@ -52,6 +52,8 @@ return [
     'redirect_uri_patterns' => [
         '#^https://chatgpt\.com/connector/oauth/[A-Za-z0-9_-]+$#',
         '#^https://chatgpt\.com/connector_platform_oauth_redirect$#',
+        // Claude: claude.ai, Desktop, mobile, Cowork
+        '#^https://claude\.ai/api/mcp/auth_callback$#',
         // Gemini (Google Connected Apps): oauth-redirect[-sandbox|-test].googleusercontent.com/r/* и /a/*
         '#^https://oauth-redirect(-sandbox|-test)?\.googleusercontent\.com/[ra]/[A-Za-z0-9._-]+$#',
     ],
@@ -61,7 +63,7 @@ return [
 
     /**
      * Имена MCP-tools, которые можно вызвать через tools/call без access-токена (mixed auth).
-     * Остальные tools/call без Bearer — 401. Проект задаёт список в своём config/doxa_mcp.php.
+     * Остальные tools/call без Bearer: ChatGPT — HTTP 200 mixed auth, Claude — HTTP 401. Проект задаёт список в своём config/doxa_mcp.php.
      */
     'public_tools' => [],
 

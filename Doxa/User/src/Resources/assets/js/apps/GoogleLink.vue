@@ -52,6 +52,9 @@
                 <div class="mb-2 sm">
                     {{ vocab('vcb.user_code_sent_text', { login: email, minutes: codeExpireIn }) }}
                 </div>
+                <div class="mb-2 text-sm">
+                    {{ vocab('vcb.check_spam_folder') }}
+                </div>
 
                 <div class="flex flex-col justify-between space-y-3 items-left">
                     <div class="my-4">

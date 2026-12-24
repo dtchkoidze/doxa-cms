@@ -14,6 +14,9 @@
                     {{ vocab('vcb.user_two_factor_code_sent_to_backup_email', { email: state.masked_backup }) }}
                 </template>
             </div>
+            <div v-if="state.channel !== 'totp'" class="text-sm">
+                {{ vocab('vcb.check_spam_folder') }}
+            </div>
 
             <div>
                 <Otp />

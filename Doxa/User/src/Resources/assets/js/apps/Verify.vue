@@ -14,6 +14,9 @@
             <div v-else class="mb-2 sm">
                 {{ vocab('vcb.user_code_sent_text', { login: login, minutes: code_expire_in }) }}
             </div>
+            <div class="mb-2 text-sm">
+                {{ vocab('vcb.check_spam_folder') }}
+            </div>
 
             <div>
                 <div class="flex flex-col justify-between space-y-3 items-left">

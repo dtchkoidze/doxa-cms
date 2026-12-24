@@ -1,6 +1,7 @@
 {
     "vocabulary": [
         "cancel",
+        "check_spam_folder",
         "confirm_password",
         "continue",
         "email",
